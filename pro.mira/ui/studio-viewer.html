@@ -65,12 +65,14 @@ async function deliver(host2, action, payload, asDraft = false) {
   }
   const copy = !asDraft || !draft ? (_a2 = navigator.clipboard) == null ? void 0 : _a2.writeText(payload) : void 0;
   const [filled, copied] = await Promise.allSettled([draft, copy]);
+  const receipt = filled.status === "fulfilled" ? filled.value : void 0;
+  const placed = !!draft && filled.status === "fulfilled" && (receipt == null ? void 0 : receipt.ok) !== false;
   if (copy && copied.status === "fulfilled") {
-    toast(asDraft ? "已复制整批内容到剪贴板。" : "当前原型无关联会话，已复制整批内容到剪贴板，可粘贴交办，已有输入框也已尝试填入草稿。");
+    toast(asDraft ? "已复制整批内容到剪贴板。" : placed ? "当前原型无关联会话，已复制整批内容到剪贴板，可粘贴交办，已有输入框也已尝试填入草稿。" : "当前原型无关联会话，已复制整批内容到剪贴板，可粘贴交办。");
     return false;
   }
-  if (draft && filled.status === "fulfilled") {
-    toast(asDraft ? "已交给宿主输入框处理，可在会话中确认草稿。" : "已尝试填入输入框，剪贴板不可用。");
+  if (placed) {
+    toast((receipt == null ? void 0 : receipt.ok) ? "已填入输入框，可在会话中确认草稿。" : asDraft ? "已交给宿主输入框处理，可在会话中确认草稿。" : "已尝试填入输入框，剪贴板不可用。");
     return false;
   }
   if (!copy) {

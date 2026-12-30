@@ -69,8 +69,8 @@ export async function deliver(host: Host, action: string, payload: string, asDra
     }
   }
 
-  // The SDK can resolve a draft placement without a receipt. Preserve a copy for the
-  // detached-window fallback even when no visible composer was available.
+  // Mira 0.0.941+ answers { ok, code }; older versions resolve without a receipt. Preserve a
+  // copy for the detached-window fallback even when no visible composer was available.
   let draft: Promise<unknown> | undefined;
   if (host.ui.fillComposer) {
     try { draft = Promise.resolve(host.ui.fillComposer(payload, { mode: 'append' })); }
@@ -78,12 +78,17 @@ export async function deliver(host: Host, action: string, payload: string, asDra
   }
   const copy = (!asDraft || !draft) ? navigator.clipboard?.writeText(payload) : undefined;
   const [filled, copied] = await Promise.allSettled([draft, copy]);
+  const receipt = filled.status === 'fulfilled' ? (filled.value as { ok?: boolean } | undefined) : undefined;
+  const placed = !!draft && filled.status === 'fulfilled' && receipt?.ok !== false;
   if (copy && copied.status === 'fulfilled') {
-    toast(asDraft ? '已复制整批内容到剪贴板。' : '当前原型无关联会话，已复制整批内容到剪贴板，可粘贴交办，已有输入框也已尝试填入草稿。');
+    toast(asDraft ? '已复制整批内容到剪贴板。'
+      : placed ? '当前原型无关联会话，已复制整批内容到剪贴板，可粘贴交办，已有输入框也已尝试填入草稿。'
+        : '当前原型无关联会话，已复制整批内容到剪贴板，可粘贴交办。');
     return false;
   }
-  if (draft && filled.status === 'fulfilled') {
-    toast(asDraft ? '已交给宿主输入框处理，可在会话中确认草稿。' : '已尝试填入输入框，剪贴板不可用。');
+  if (placed) {
+    toast(receipt?.ok ? '已填入输入框，可在会话中确认草稿。'
+      : asDraft ? '已交给宿主输入框处理，可在会话中确认草稿。' : '已尝试填入输入框，剪贴板不可用。');
     return false;
   }
   if (!copy) {
